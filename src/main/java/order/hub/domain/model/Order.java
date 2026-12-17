@@ -12,9 +12,7 @@ public class Order {
     private final LocalDateTime createdAt;
     private OrderStatus status;
     private final Currency currency;
-
     private final List<OrderItem> items;
-
 
     public Order(UUID customerId, List<OrderItem> items) {
         Objects.requireNonNull(customerId, "customerId");
@@ -71,5 +69,4 @@ public class Order {
         return items.stream().map(OrderItem::subtotal)
                 .reduce(Money.zero(currency), Money::plus);
     }
-
 }
