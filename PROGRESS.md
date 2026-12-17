@@ -22,7 +22,7 @@ Seguindo o plano como está, com `port/in` e `port/out`.
 - [X] `Money` (BigDecimal + moeda, imutável, com soma e multiplicação)
 - [X] `OrderStatus`: `PENDING`, `CONFIRMED`, `CANCELLED`
 - [X] `OrderItem` (produto, quantidade > 0, preço unitário >= 0)
-- [ ] `Order`: pelo menos 1 item, total calculado pelo próprio domínio, métodos `confirm()` e `cancel()` com a máquina de estados (`PENDING → CONFIRMED | CANCELLED`)
+- [X] `Order`: pelo menos 1 item, total calculado pelo próprio domínio, métodos `confirm()` e `cancel()` com a máquina de estados (`PENDING → CONFIRMED | CANCELLED`)
 - [ ] Exceções: `InvalidOrderStateException`, `OrderNotFoundException`
 
 **Aplicação (`application/`)**
@@ -31,9 +31,9 @@ Seguindo o plano como está, com `port/in` e `port/out`.
 - [ ] `service/`: as quatro implementações, com `@Transactional` aqui e não no controller
 
 **Testes**
-- [ ] Unitários do domínio (criação, total, transições válidas e inválidas)
+- [X] Unitários do domínio (criação, total, transições válidas e inválidas)
 - [ ] Unitários dos services com Mockito no `OrderRepository`
-- [ ] **ArchUnit:** teste que falha se `domain` depender de `application`, `adapter` ou Spring, e se `application` depender de `adapter`
+- [X] **ArchUnit:** teste que falha se `domain` depender de `application`, `adapter` ou Spring, e se `application` depender de `adapter`
 
 ## Semana 2: Persistência e REST
 

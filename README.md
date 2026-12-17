@@ -1,6 +1,6 @@
 # Order Hub
 
-Study project for an order and payment platform built as microservices, used to practice and demonstrate backend engineering skills (Java / Spring Boot) toward a mid-level position.
+Study project for an order and payment platform built as microservices, used to practice and demonstrate backend engineering skills (Java / Spring Boot).
 
 > Status: **Phase 1 in progress** — the domain model is implemented; persistence, REST API and integration tests are still to come.
 
