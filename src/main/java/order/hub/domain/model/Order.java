@@ -2,21 +2,23 @@ package order.hub.domain.model;
 
 import order.hub.domain.exception.InvalidOrderStateException;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.*;
 
 public class Order {
 
     private final UUID id;
     private final UUID customerId;
-    private final LocalDateTime createdAt;
+    private final Instant createdAt;
+    private final String idempotencyKey;
     private OrderStatus status;
     private final Currency currency;
     private final List<OrderItem> items;
 
-    public Order(UUID customerId, List<OrderItem> items) {
+    public Order(UUID customerId, String idempotencyKey, List<OrderItem> items) {
         Objects.requireNonNull(customerId, "customerId");
         Objects.requireNonNull(items, "items");
+        Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         if (items.isEmpty()) {
             throw new IllegalArgumentException("Items should not be empty");
         }
@@ -24,15 +26,20 @@ public class Order {
         if(items.stream().anyMatch(item -> !item.getUnitPrice().getCurrency().equals(currency))) {
             throw new IllegalArgumentException("Items should have the same currency");
         }
+        this.idempotencyKey = idempotencyKey;
         this.items = List.copyOf(items);
         this.status = OrderStatus.PENDING;
         this.customerId = customerId;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = Instant.now();
         this.id = UUID.randomUUID();
     }
 
     public List<OrderItem> getItems() {
         return items;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public UUID getId() {
@@ -43,7 +50,7 @@ public class Order {
         return customerId;
     }
 
-    public LocalDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 

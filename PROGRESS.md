@@ -38,7 +38,7 @@ Seguindo o plano como está, com `port/in` e `port/out`.
 ## Semana 2: Persistência e REST
 
 **Banco**
-- [ ] Flyway `V1__create_orders.sql`: tabelas `orders` e `order_items`, com a coluna `idempotency_key` (unique) e `version`
+- [X] Flyway `V1__create_orders.sql`: tabelas `orders` e `order_items`, com a coluna `idempotency_key` (unique) e `version`
 - [ ] Índices em `customer_id`, `status`, `created_at` (justifique cada um no ADR)
 - [ ] `OrderJpaEntity` e `OrderItemJpaEntity` separadas do domínio, com `@Version` em `orders`
 - [ ] `OrderPersistenceMapper` e `OrderPersistenceAdapter` (implementa `OrderRepository`)
