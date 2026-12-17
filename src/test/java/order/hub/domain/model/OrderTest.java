@@ -18,6 +18,7 @@ class OrderTest {
     private static final Currency BRL = Currency.getInstance("BRL");
     private static final Currency USD = Currency.getInstance("USD");
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
+    private static final String IDEMPOTENCY_KEY = "idempotency-key-1";
 
     private static Money money(String amount, Currency currency) {
         return new Money(new BigDecimal(amount), currency);
@@ -36,40 +37,48 @@ class OrderTest {
             OrderItem first = item(1L, 2, "10.00");
             OrderItem second = item(2L, 1, "5.50");
 
-            Order order = new Order(CUSTOMER_ID, List.of(first, second));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(first, second));
 
             assertThat(order.total().getAmount()).isEqualTo(new BigDecimal("25.50"));
             assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
             assertThat(order.getId()).isNotNull();
             assertThat(order.getCreatedAt()).isNotNull();
             assertThat(order.getCustomerId()).isEqualTo(CUSTOMER_ID);
+            assertThat(order.getIdempotencyKey()).isEqualTo(IDEMPOTENCY_KEY);
         }
 
         @Test
         void shouldThrowWhenCustomerIdIsNull() {
             assertThatNullPointerException()
-                    .isThrownBy(() -> new Order(null, List.of(item(1L, 1, "10.00"))))
+                    .isThrownBy(() -> new Order(null, IDEMPOTENCY_KEY, List.of(item(1L, 1, "10.00"))))
                     .withMessage("customerId");
+        }
+
+        @Test
+        void shouldThrowWhenIdempotencyKeyIsNull() {
+            assertThatNullPointerException()
+                    .isThrownBy(() -> new Order(CUSTOMER_ID, null, List.of(item(1L, 1, "10.00"))))
+                    .withMessage("idempotencyKey");
         }
 
         @Test
         void shouldThrowWhenItemsIsNull() {
             assertThatNullPointerException()
-                    .isThrownBy(() -> new Order(CUSTOMER_ID, null))
+                    .isThrownBy(() -> new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, null))
                     .withMessage("items");
         }
 
         @Test
         void shouldThrowWhenItemsIsEmpty() {
             assertThatIllegalArgumentException()
-                    .isThrownBy(() -> new Order(CUSTOMER_ID, List.of()))
+                    .isThrownBy(() -> new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of()))
                     .withMessage("Items should not be empty");
         }
 
         @Test
         void shouldRejectNullItemsInsideTheList() {
             assertThatNullPointerException()
-                    .isThrownBy(() -> new Order(CUSTOMER_ID, Arrays.asList(item(1L, 1, "10.00"), null)));
+                    .isThrownBy(() -> new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, Arrays.asList(item(1L, 1, "10.00"), null)));
         }
     }
 
@@ -79,7 +88,7 @@ class OrderTest {
 
         @Test
         void shouldSumTheSubtotalOfEveryItem() {
-            Order order = new Order(CUSTOMER_ID, List.of(
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(
                     item(1L, 3, "10.50"),
                     item(2L, 2, "2.25"),
                     item(3L, 1, "0.10")
@@ -93,7 +102,7 @@ class OrderTest {
 
         @Test
         void shouldUseTheCurrencyOfTheItems() {
-            Order order = new Order(CUSTOMER_ID, List.of(
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(
                     new OrderItem(1L, 2, money("19.99", USD))
             ));
 
@@ -102,7 +111,7 @@ class OrderTest {
 
         @Test
         void shouldReturnZeroWhenEveryItemIsFree() {
-            Order order = new Order(CUSTOMER_ID, List.of(item(1L, 5, "0.00")));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(item(1L, 5, "0.00")));
 
             Money total = order.total();
 
@@ -119,7 +128,7 @@ class OrderTest {
             );
 
             assertThatIllegalArgumentException()
-                    .isThrownBy(() -> new Order(CUSTOMER_ID, items))
+                    .isThrownBy(() -> new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, items))
                     .withMessage("Items should have the same currency");
         }
     }
@@ -130,14 +139,14 @@ class OrderTest {
 
         @Test
         void shouldStartPending() {
-            Order order = new Order(CUSTOMER_ID, List.of(item(1L, 1, "10.00")));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(item(1L, 1, "10.00")));
 
             assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
         }
 
         @Test
         void shouldConfirmWhenPending() {
-            Order order = new Order(CUSTOMER_ID, List.of(item(1L, 1, "10.00")));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(item(1L, 1, "10.00")));
 
             order.confirm();
 
@@ -146,7 +155,7 @@ class OrderTest {
 
         @Test
         void shouldCancelWhenPending() {
-            Order order = new Order(CUSTOMER_ID, List.of(item(1L, 1, "10.00")));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(item(1L, 1, "10.00")));
 
             order.cancel();
 
@@ -155,7 +164,7 @@ class OrderTest {
 
         @Test
         void shouldThrowWhenConfirmingAConfirmedOrder() {
-            Order order = new Order(CUSTOMER_ID, List.of(item(1L, 1, "10.00")));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(item(1L, 1, "10.00")));
             order.confirm();
 
             assertThatThrownBy(order::confirm)
@@ -165,7 +174,7 @@ class OrderTest {
 
         @Test
         void shouldThrowWhenCancellingACancelledOrder() {
-            Order order = new Order(CUSTOMER_ID, List.of(item(1L, 1, "10.00")));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(item(1L, 1, "10.00")));
             order.cancel();
 
             assertThatThrownBy(order::cancel)
@@ -175,7 +184,7 @@ class OrderTest {
 
         @Test
         void shouldThrowWhenConfirmingACancelledOrder() {
-            Order order = new Order(CUSTOMER_ID, List.of(item(1L, 1, "10.00")));
+            Order order = new Order(CUSTOMER_ID, IDEMPOTENCY_KEY, List.of(item(1L, 1, "10.00")));
             order.cancel();
 
             InvalidOrderStateException exception =
