@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.Currency;
 import java.util.List;
@@ -18,7 +19,9 @@ class OrderTest {
     private static final Currency BRL = Currency.getInstance("BRL");
     private static final Currency USD = Currency.getInstance("USD");
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
+    private static final UUID ORDER_ID = UUID.randomUUID();
     private static final String IDEMPOTENCY_KEY = "idempotency-key-1";
+    private static final Instant CREATED_AT = Instant.parse("2026-12-17T10:00:00Z");
 
     private static Money money(String amount, Currency currency) {
         return new Money(new BigDecimal(amount), currency);
@@ -193,6 +196,105 @@ class OrderTest {
             assertThat(exception).hasMessage("Cannot transition order from CANCELLED to CONFIRMED");
             assertThat(exception.getCurrent()).isEqualTo(OrderStatus.CANCELLED);
             assertThat(exception.getExpected()).isEqualTo(OrderStatus.CONFIRMED);
+        }
+    }
+
+    @Nested
+    @DisplayName("reconstitution")
+    class reconstitutionTests {
+
+        @Test
+        void shouldPreserveAllFieldsWhenReconstituting() {
+            List<OrderItem> items = List.of(item(1L, 2, "10.00"), item(2L, 1, "5.50"));
+
+            Order order = Order.reconstitute(
+                    ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.CONFIRMED, CREATED_AT, items);
+
+            assertThat(order.getId()).isEqualTo(ORDER_ID);
+            assertThat(order.getCustomerId()).isEqualTo(CUSTOMER_ID);
+            assertThat(order.getIdempotencyKey()).isEqualTo(IDEMPOTENCY_KEY);
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(order.getCreatedAt()).isEqualTo(CREATED_AT);
+            assertThat(order.getItems()).containsExactlyElementsOf(items);
+            assertThat(order.total().getAmount()).isEqualByComparingTo("25.50");
+        }
+
+        @Test
+        void shouldPreserveCancelledStatus() {
+            Order order = Order.reconstitute(
+                    ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.CANCELLED, CREATED_AT,
+                    List.of(item(1L, 1, "10.00")));
+
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        }
+
+        @Test
+        void shouldAllowConfirmingAReconstitutedPendingOrder() {
+            Order order = Order.reconstitute(
+                    ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.PENDING, CREATED_AT,
+                    List.of(item(1L, 1, "10.00")));
+
+            order.confirm();
+
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        }
+
+        @Test
+        void shouldNotAllowCancellingAReconstitutedConfirmedOrder() {
+            Order order = Order.reconstitute(
+                    ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.CONFIRMED, CREATED_AT,
+                    List.of(item(1L, 1, "10.00")));
+
+            assertThatThrownBy(order::cancel)
+                    .isInstanceOf(InvalidOrderStateException.class)
+                    .hasMessage("Cannot transition order from CONFIRMED to CANCELLED");
+        }
+
+        @Test
+        void shouldRejectEmptyItems() {
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> Order.reconstitute(
+                            ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.PENDING, CREATED_AT, List.of()))
+                    .withMessage("Items should not be empty");
+        }
+
+        @Test
+        void shouldRejectItemsWithDifferentCurrencies() {
+            List<OrderItem> items = List.of(
+                    new OrderItem(1L, 1, money("10.00", BRL)),
+                    new OrderItem(2L, 1, money("10.00", USD)));
+
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() -> Order.reconstitute(
+                            ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.PENDING, CREATED_AT, items))
+                    .withMessage("Items should have the same currency");
+        }
+
+        @Test
+        void shouldThrowWhenIdIsNull() {
+            assertThatNullPointerException()
+                    .isThrownBy(() -> Order.reconstitute(
+                            null, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.PENDING, CREATED_AT,
+                            List.of(item(1L, 1, "10.00"))))
+                    .withMessage("idOrder");
+        }
+
+        @Test
+        void shouldThrowWhenStatusIsNull() {
+            assertThatNullPointerException()
+                    .isThrownBy(() -> Order.reconstitute(
+                            ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, null, CREATED_AT,
+                            List.of(item(1L, 1, "10.00"))))
+                    .withMessage("status");
+        }
+
+        @Test
+        void shouldThrowWhenCreatedAtIsNull() {
+            assertThatNullPointerException()
+                    .isThrownBy(() -> Order.reconstitute(
+                            ORDER_ID, CUSTOMER_ID, IDEMPOTENCY_KEY, OrderStatus.PENDING, null,
+                            List.of(item(1L, 1, "10.00"))))
+                    .withMessage("createdAt");
         }
     }
 }

@@ -16,22 +16,41 @@ public class Order {
     private final List<OrderItem> items;
 
     public Order(UUID customerId, String idempotencyKey, List<OrderItem> items) {
+        this(customerId, idempotencyKey, items, UUID.randomUUID(), OrderStatus.PENDING, Instant.now());
+    }
+
+    public static Order reconstitute(UUID idOrder, UUID customerId, String idempotencyKey,
+                                     OrderStatus status, Instant createdAt, List<OrderItem> items) {
+        return new Order(customerId, idempotencyKey, items, idOrder, status, createdAt);
+    }
+
+    private Order(UUID customerId, String idempotencyKey, List<OrderItem> items,
+                  UUID idOrder, OrderStatus status, Instant createdAt) {
+        validateParams(customerId, idempotencyKey, items, idOrder, status, createdAt);
+        this.idempotencyKey = idempotencyKey;
+        this.items = List.copyOf(items);
+        this.customerId = customerId;
+        this.id = idOrder;
+        this.status = status;
+        this.createdAt = createdAt;
+        this.currency = items.getFirst().getUnitPrice().getCurrency();
+    }
+
+    private static void validateParams(UUID customerId, String idempotencyKey, List<OrderItem> items,
+                                       UUID idOrder, OrderStatus status, Instant createdAt) {
         Objects.requireNonNull(customerId, "customerId");
         Objects.requireNonNull(items, "items");
         Objects.requireNonNull(idempotencyKey, "idempotencyKey");
+        Objects.requireNonNull(idOrder, "idOrder");
+        Objects.requireNonNull(status, "status");
+        Objects.requireNonNull(createdAt, "createdAt");
         if (items.isEmpty()) {
             throw new IllegalArgumentException("Items should not be empty");
         }
-        this.currency = items.getFirst().getUnitPrice().getCurrency();
+        var currency = items.getFirst().getUnitPrice().getCurrency();
         if(items.stream().anyMatch(item -> !item.getUnitPrice().getCurrency().equals(currency))) {
             throw new IllegalArgumentException("Items should have the same currency");
         }
-        this.idempotencyKey = idempotencyKey;
-        this.items = List.copyOf(items);
-        this.status = OrderStatus.PENDING;
-        this.customerId = customerId;
-        this.createdAt = Instant.now();
-        this.id = UUID.randomUUID();
     }
 
     public List<OrderItem> getItems() {
@@ -76,4 +95,5 @@ public class Order {
         return items.stream().map(OrderItem::subtotal)
                 .reduce(Money.zero(currency), Money::plus);
     }
+
 }
