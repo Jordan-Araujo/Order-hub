@@ -61,6 +61,10 @@ public class Order {
         return idempotencyKey;
     }
 
+    public Currency getCurrency() {
+        return currency;
+    }
+
     public UUID getId() {
         return id;
     }
