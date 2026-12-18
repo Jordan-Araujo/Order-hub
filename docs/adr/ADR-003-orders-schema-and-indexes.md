@@ -22,7 +22,7 @@ Migration `V1__create_orders.sql` creates `orders` and `order_items`.
 - `id UUID PRIMARY KEY` — generated in the domain (`UUID.randomUUID()`), so the id is known before the insert.
 - `customer_id UUID NOT NULL`
 - `status VARCHAR(20) NOT NULL`, `CONSTRAINT ck_orders_status CHECK (status IN ('PENDING', 'CONFIRMED', 'CANCELLED'))` — varchar + check instead of a native Postgres enum, which is awkward to alter and not portable.
-- `currency CHAR(3) NOT NULL` — ISO code of the order currency (denormalized from the items).
+- `currency VARCHAR(3) NOT NULL` — ISO code of the order currency (denormalized from the items). `varchar` instead of `char`: Hibernate maps `String` to `varchar` and `ddl-auto=validate` rejects the `char`/`varchar` mismatch; PostgreSQL `char(n)` also blank-pads values and is discouraged in favor of `varchar`/`text`.
 - `idempotency_key VARCHAR(255) NOT NULL`, `CONSTRAINT uk_orders_idempotency_key UNIQUE` — the unique constraint is the guarantee against concurrent duplicate creation; the use-case pre-check is only an optimization.
 - `version BIGINT NOT NULL DEFAULT 0` — optimistic locking (`@Version` on the JPA entity, not in the domain).
 - `created_at TIMESTAMPTZ NOT NULL` — matches `Instant` in the domain and is timezone-aware.
@@ -34,7 +34,7 @@ Migration `V1__create_orders.sql` creates `orders` and `order_items`.
 - `product_id BIGINT NOT NULL`
 - `quantity INTEGER NOT NULL CHECK (quantity > 0)`
 - `unit_price NUMERIC(19,2) NOT NULL CHECK (unit_price >= 0)` — exact decimal, never `float`/`double`.
-- `currency CHAR(3) NOT NULL` — needed to rebuild each item's `Money`.
+- `currency VARCHAR(3) NOT NULL` — needed to rebuild each item's `Money` (same `varchar` rationale as `orders.currency`).
 
 Not persisted for now: the order `total` (derived from the items to avoid divergence; persisting it would be an optimization that needs its own decision, e.g. to sort/filter by total).
 

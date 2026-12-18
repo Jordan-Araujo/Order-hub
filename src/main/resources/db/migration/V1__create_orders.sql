@@ -2,7 +2,7 @@ CREATE TABLE orders (
 id UUID PRIMARY KEY,
 customer_id UUID NOT NULL,
 status VARCHAR(20) NOT NULL CONSTRAINT ck_orders_status CHECK (status IN ('PENDING', 'CONFIRMED', 'CANCELLED')),
-currency CHAR(3) NOT NULL,
+currency VARCHAR(3) NOT NULL,
 idempotency_key VARCHAR(255) CONSTRAINT uk_orders_idempotency_key UNIQUE NOT NULL,
 version BIGINT NOT NULL DEFAULT 0,
 created_at TIMESTAMPTZ NOT NULL);
@@ -13,7 +13,7 @@ order_id UUID NOT NULL,
 product_id BIGINT NOT NULL,
 quantity INTEGER NOT NULL CHECK (quantity > 0),
 unit_price NUMERIC(19,2) NOT NULL CHECK (unit_price >= 0),
-currency CHAR(3) NOT NULL,
+currency VARCHAR(3) NOT NULL,
 CONSTRAINT fk_order_items_orders
 FOREIGN KEY (order_id)
 REFERENCES orders(id));
