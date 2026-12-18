@@ -1,87 +1,85 @@
-# Fase 1: o que precisa ser feito (2 a 3 semanas)
+# Phase 1: what needs to be done (2 to 3 weeks)
 
-Seguindo o plano como está, com `port/in` e `port/out`.
+Following the plan as is, with `port/in` and `port/out`.
 
-## 0. Setup inicial (1 dia)
+## 0. Initial setup (1 day)
 
-- [X] Criar o repositório `order-hub/` com as pastas `services/`, `infra/`, `docs/adr/`
-- [X] Gerar o `order-service` (Spring Initializr): Java 21, Spring Boot 3.x, Maven
-- [X] Dependências:
+- [X] Create the `order-hub/` repository with the folders `services/`, `infra/`, `docs/adr/`
+- [X] Generate `order-service` (Spring Initializr): Java 21, Spring Boot 3.x, Maven
+- [X] Dependencies:
     - Web, Validation, Data JPA, Actuator
-    - Driver PostgreSQL, Flyway (`flyway-core` e `flyway-database-postgresql`)
+    - PostgreSQL driver, Flyway (`flyway-core` and `flyway-database-postgresql`)
     - `springdoc-openapi-starter-webmvc-ui`
-    - Testes: `spring-boot-starter-test`, Testcontainers (`junit-jupiter`, `postgresql`), `spring-boot-testcontainers`, ArchUnit
-    - Plugin do JaCoCo
-- [X] `infra/docker-compose.yml` com Postgres (volume nomeado e healthcheck)
-- [X] Criar a estrutura de pacotes completa (a árvore que já temos) vazia
-- [ ] README inicial e ADR-001: "Por que Clean Architecture"
+    - Tests: `spring-boot-starter-test`, Testcontainers (`junit-jupiter`, `postgresql`), `spring-boot-testcontainers`, ArchUnit
+    - JaCoCo plugin
+- [X] `infra/docker-compose.yml` with Postgres (named volume and healthcheck)
+- [X] Create the full package structure (the tree we already have), empty
+- [X] Initial README and ADR-001: "Why Clean Architecture"
 
-## Semana 1: Domínio e casos de uso (sem Spring no domínio)
+## Week 1: Domain and use cases (no Spring in the domain)
 
-**Domínio (`domain/`)**
-- [X] `Money` (BigDecimal + moeda, imutável, com soma e multiplicação)
+**Domain (`domain/`)**
+- [X] `Money` (BigDecimal + currency, immutable, with addition and multiplication)
 - [X] `OrderStatus`: `PENDING`, `CONFIRMED`, `CANCELLED`
-- [X] `OrderItem` (produto, quantidade > 0, preço unitário >= 0)
-- [X] `Order`: pelo menos 1 item, total calculado pelo próprio domínio, métodos `confirm()` e `cancel()` com a máquina de estados (`PENDING → CONFIRMED | CANCELLED`)
-- [ ] Exceções: `InvalidOrderStateException`, `OrderNotFoundException`
+- [X] `OrderItem` (product, quantity > 0, unit price >= 0)
+- [X] `Order`: at least 1 item, total calculated by the domain itself, `confirm()` and `cancel()` methods with the state machine (`PENDING → CONFIRMED | CANCELLED`)
+- [ ] Exceptions: `InvalidOrderStateException`, `OrderNotFoundException`
 
-**Aplicação (`application/`)**
-- [ ] `port/out/OrderRepository` (interface: `save`, `findById`, busca paginada com filtros)
+**Application (`application/`)**
+- [ ] `port/out/OrderRepository` (interface: `save`, `findById`, paginated search with filters)
 - [ ] `port/in/`: `CreateOrderUseCase`, `GetOrderUseCase`, `ListOrdersUseCase`, `CancelOrderUseCase`
-- [ ] `service/`: as quatro implementações, com `@Transactional` aqui e não no controller
+- [ ] `service/`: the four implementations, with `@Transactional` here and not in the controller
 
-**Testes**
-- [X] Unitários do domínio (criação, total, transições válidas e inválidas)
-- [ ] Unitários dos services com Mockito no `OrderRepository`
-- [X] **ArchUnit:** teste que falha se `domain` depender de `application`, `adapter` ou Spring, e se `application` depender de `adapter`
+**Tests**
+- [X] Domain unit tests (creation, total, valid and invalid transitions)
+- [ ] Service unit tests with Mockito on `OrderRepository`
+- [X] **ArchUnit:** test that fails if `domain` depends on `application`, `adapter` or Spring, and if `application` depends on `adapter`
 
-## Semana 2: Persistência e REST
+## Week 2: Persistence and REST
 
-**Banco**
-- [X] Flyway `V1__create_orders.sql`: tabelas `orders` e `order_items`, com a coluna `idempotency_key` (unique) e `version`
-- [ ] Índices em `customer_id`, `status`, `created_at` (justifique cada um no ADR)
-- [ ] `OrderJpaEntity` e `OrderItemJpaEntity` separadas do domínio, com `@Version` em `orders`
-- [ ] `OrderPersistenceMapper` e `OrderPersistenceAdapter` (implementa `OrderRepository`)
-- [ ] ADR-002: entidades JPA separadas do domínio (custo extra versus isolamento)
+**Database**
+- [X] Flyway `V1__create_orders.sql`: tables `orders` and `order_items`, with the `idempotency_key` (unique) and `version` columns
+- [X] Indexes on `customer_id`, `status`, `created_at` (justify each one in the ADR)
+- [ ] `OrderJpaEntity` and `OrderItemJpaEntity` separate from the domain, with `@Version` on `orders`
+- [ ] `OrderPersistenceMapper` and `OrderPersistenceAdapter` (implements `OrderRepository`)
+- [X] ADR-002: JPA entities separate from the domain (extra cost versus isolation)
 
-**Exercício do N+1**
-- [ ] Ativar `hibernate.generate_statistics` e o log de SQL
-- [ ] Reproduzir o N+1 na listagem de pedidos com itens
-- [ ] Corrigir com `@EntityGraph`/`join fetch`
-- [ ] Tratar o problema de `join fetch` + paginação (`@BatchSize` ou consulta em duas etapas)
-- [ ] Registrar no README a contagem de queries antes e depois
+**N+1 exercise**
+- [ ] Enable `hibernate.generate_statistics` and SQL logging
+- [ ] Reproduce the N+1 on the order listing with items
+- [ ] Fix with `@EntityGraph`/`join fetch`
+- [ ] Handle the `join fetch` + pagination issue (`@BatchSize` or two-step query)
+- [ ] Record the query count before and after in the README
 
 **API (`adapter/in/web`)**
-- [ ] `POST /api/v1/orders`, com header `Idempotency-Key` (mesma chave devolve o mesmo pedido, 200 em vez de 201)
+- [ ] `POST /api/v1/orders`, with the `Idempotency-Key` header (same key returns the same order, 200 instead of 201)
 - [ ] `GET /api/v1/orders/{id}`
-- [ ] `GET /api/v1/orders` com `status`, `customerId`, `page`, `size`, `sort`
-- [ ] `POST /api/v1/orders/{id}/cancel` (409 se a transição for inválida)
-- [ ] DTOs de request e response com Bean Validation, e mapper
-- [ ] `GlobalExceptionHandler` com `ProblemDetail` (RFC 7807)
-- [ ] springdoc/Swagger UI com exemplos
+- [ ] `GET /api/v1/orders` with `status`, `customerId`, `page`, `size`, `sort`
+- [ ] `POST /api/v1/orders/{id}/cancel` (409 if the transition is invalid)
+- [ ] Request and response DTOs with Bean Validation, and mapper
+- [ ] `GlobalExceptionHandler` with `ProblemDetail` (RFC 7807)
+- [ ] springdoc/Swagger UI with examples
 
-## Semana 3: Testes de integração e acabamento
+## Week 3: Integration tests and polish
 
-- [ ] Testcontainers com Postgres real (não use H2)
-- [ ] `@DataJpaTest` para o adapter de persistência
-- [ ] `@WebMvcTest` para o controller (status codes e corpo dos erros)
-- [ ] `@SpringBootTest` para o fluxo completo: criar, consultar, listar, cancelar
-- [ ] Teste de idempotência (duas chamadas com a mesma chave)
-- [ ] Teste de concorrência do optimistic locking (dois cancelamentos simultâneos)
-- [ ] JaCoCo configurado (meta de ~80% em domínio e aplicação)
-- [ ] Actuator (`/actuator/health`) e profiles `dev` e `test`
-- [ ] README final: como rodar, endpoints, diagrama de camadas
+- [ ] Testcontainers with real Postgres (do not use H2)
+- [ ] `@DataJpaTest` for the persistence adapter
+- [ ] `@WebMvcTest` for the controller (status codes and error bodies)
+- [ ] `@SpringBootTest` for the full flow: create, get, list, cancel
+- [ ] Idempotency test (two calls with the same key)
+- [ ] Optimistic locking concurrency test (two simultaneous cancellations)
+- [ ] JaCoCo configured (~80% target in domain and application)
+- [ ] Actuator (`/actuator/health`) and `dev` and `test` profiles
+- [ ] Final README: how to run, endpoints, layer diagram
 
-## Pronto quando
+## Done when
 
-- [ ] `mvn verify` passa do zero, com Docker rodando
-- [ ] O Swagger UI exibe e executa todos os endpoints
-- [ ] O ArchUnit protege as camadas
-- [ ] O N+1 está documentado com o antes e o depois
-- [ ] Existem pelo menos 2 ADRs e um README que outra pessoa conseguiria seguir
+- [ ] `mvn verify` passes from scratch, with Docker running
+- [ ] Swagger UI shows and executes all endpoints
+- [ ] ArchUnit protects the layers
+- [ ] The N+1 is documented with before and after
+- [ ] There are at least 2 ADRs and a README another person could follow
 
-## Ordem sugerida de trabalho
+## Suggested work order
 
-Domínio → testes do domínio → ArchUnit → casos de uso → migration e persistência → controller → N+1 → testes de integração → README. Assim cada etapa é testável antes de a próxima começar.
-
-Quer que eu gere o código inicial da Semana 1 (`pom.xml`, `Money`, `Order` e os testes)?
+Domain → domain tests → ArchUnit → use cases → migration and persistence → controller → N+1 → integration tests → README. This way each step is testable before the next one starts.
